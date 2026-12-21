@@ -1,0 +1,70 @@
+version: 2
+
+# After the quarantine rules, the clean models must be fully consistent: every test here is
+# an error. If one fails, a blocking rule is missing, not the data being "a bit dirty".
+
+models:
+  - name: int_orders
+    description: Orders that passed every blocking rule. _warn_rules lists warnings kept.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_customers'), field: customer_id}
+      - name: purchased_at
+        data_tests: [not_null]
+  - name: int_order_items
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || order_item_id"}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_orders'), field: order_id}
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_products'), field: product_id}
+      - name: seller_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_sellers'), field: seller_id}
+      - name: price
+        data_tests: [not_null]
+  - name: int_order_payments
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || payment_sequential"}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_orders'), field: order_id}
+  - name: int_order_reviews
+    data_tests:
+      - unique:
+          arguments: {column_name: "review_id || '|' || order_id"}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_orders'), field: order_id}
+      - name: review_score
+        data_tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5], quote: false}
+  - name: int_customers
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
+  - name: int_sellers
+    columns:
+      - name: seller_id
+        data_tests: [not_null, unique]
+  - name: int_products
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]

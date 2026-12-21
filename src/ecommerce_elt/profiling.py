@@ -67,11 +67,15 @@ CHECKS: dict[str, tuple[str, str, str]] = {
         "(freight_value is not null and try_cast(freight_value as double) is null)"),
     "payment_mismatch": ("order_payments",
         "orders whose payments differ from items + freight by more than 0.01",
-        "with i as (select order_id, sum(try_cast(price as double) "
-        "+ try_cast(freight_value as double)) v, bool_and(try_cast(price as double) is not null "
-        "and try_cast(freight_value as double) is not null) ok from order_items group by 1), "
-        "p as (select order_id, sum(try_cast(payment_value as double)) v from order_payments "
-        "group by 1) select count(*) from p join i using (order_id) "
+        # decimal, not double: with doubles a difference of exactly 0.01 sometimes compares
+        # as 0.010000000000005 > 0.01 (found in step E4: 77 such orders in Olist)
+        "with i as (select order_id, sum(try_cast(price as decimal(14, 2)) "
+        "+ try_cast(freight_value as decimal(14, 2))) v, "
+        "bool_and(try_cast(price as decimal(14, 2)) is not null "
+        "and try_cast(freight_value as decimal(14, 2)) is not null) ok "
+        "from order_items group by 1), "
+        "p as (select order_id, sum(try_cast(payment_value as decimal(14, 2))) v "
+        "from order_payments group by 1) select count(*) from p join i using (order_id) "
         "where i.ok and abs(p.v - i.v) > 0.01"),
     "order_without_items": ("orders", "orders with no row in order_items",
         "select count(*) from orders o where not exists "

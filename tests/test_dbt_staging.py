@@ -38,7 +38,8 @@ def _build(
     pipeline.main(["ingest"])
     monkeypatch.setenv("DBT_DUCKDB_PATH", str(s.duckdb_path))
     res = dbtRunner().invoke([
-        "build", "--select", "staging", "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR,
+        "build", "--select", "staging", "--indirect-selection", "cautious",
+        "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR,
         "--target-path", str(tmp_path / "target"), "--log-path", str(tmp_path / "logs"),
     ])  # fmt: skip
     assert res.success is expect_success, res.exception

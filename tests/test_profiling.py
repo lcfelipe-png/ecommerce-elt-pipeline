@@ -75,12 +75,12 @@ def test_markdown_lists_every_table_and_check(synthetic_dir):
 
 @pytest.mark.skipif(not REAL_OLIST.is_dir(), reason="real Olist files not downloaded")
 def test_real_olist_known_numbers():
-    """Numbers cross-checked with Python's csv module in step E1 (see docs/profiling)."""
+    """Numbers cross-checked independently (E1: Python csv; E4: dbt staging, exact decimals)."""
     profile = run_profile(REAL_OLIST)
     rows = {t.name: t.rows for t in profile.tables}
     assert rows["orders"] == 99_441
     assert profile.checks["review_id_reused"] == 789
-    assert profile.checks["payment_mismatch"] == 380
+    assert profile.checks["payment_mismatch"] == 303  # E1 said 380: float artefact
 
 
 def _edit_first_item(copy: Path, column: str, value: str) -> None:

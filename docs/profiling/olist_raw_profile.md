@@ -31,7 +31,7 @@ Generated 2026-12-21 by `python -m ecommerce_elt.profiling` from `olist/`. All c
 | `orphan_seller` | order_items | seller_id not found in sellers | 0 |
 | `negative_price` | order_items | price below zero | 0 |
 | `malformed_decimal` | order_items | price or freight present but not a valid number | 0 |
-| `payment_mismatch` | order_payments | orders whose payments differ from items + freight by more than 0.01 | 380 |
+| `payment_mismatch` | order_payments | orders whose payments differ from items + freight by more than 0.01 | 303 |
 | `order_without_items` | orders | orders with no row in order_items | 775 |
 | `order_without_payment` | orders | orders with no row in order_payments | 1 |
 | `orphan_payment` | order_payments | order_id not found in orders | 0 |

@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: quality_rules
+    description: Catalog of every data quality rule (source of truth is macros/quality_rules.sql).
+    columns:
+      - name: rule_id
+        data_tests: [not_null, unique]
+      - name: severity
+        data_tests:
+          - accepted_values:
+              arguments: {values: [block, warn]}
+  - name: quality_rule_results
+    description: Rows hit by each rule; a row hit by two rules is counted under both.
+  - name: quarantine_orders
+    description: Orders removed from the clean flow, with every rule they failed (rule_ids, reasons).
+    columns: &q
+      - name: rule_ids
+        data_tests: [not_null]
+      - name: _row_number
+        data_tests: [not_null]
+  - name: quarantine_order_items
+    columns: *q
+  - name: quarantine_order_payments
+    columns: *q
+  - name: quarantine_order_reviews
+    columns: *q
+  - name: quarantine_customers
+    columns: *q
+  - name: quarantine_sellers
+    columns: *q
+  - name: quarantine_products
+    columns: *q

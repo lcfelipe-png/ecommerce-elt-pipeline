@@ -21,6 +21,9 @@ models:
     intermediate:
       +schema: intermediate
       +materialized: view
+    quarantine:
+      +schema: quarantine
+      +materialized: table
     marts:
       +schema: marts
       +materialized: table

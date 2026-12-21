@@ -1,6 +1,6 @@
 # E-commerce ELT Pipeline with Auditable Data Quality
 
-> **Status: work in progress (step E3 of 8).** Sections marked *TBD* are filled as each step is delivered.
+> **Status: work in progress (step E4 of 8).** Sections marked *TBD* are filled as each step is delivered.
 
 ## Business problem
 
@@ -87,6 +87,36 @@ warnings, handled by quarantine rules in the next step. On real Olist all 47 sta
 run in about 7 s: every value parses, and the only warning is the 13 products whose category
 has no English translation.
 
+## Quality rules and quarantine
+
+All rules live in one place, [`dbt/macros/quality_rules.sql`](dbt/macros/quality_rules.sql)
+(id, entity, severity, description, SQL condition), and are published as
+`quarantine.quality_rules` with hit counts in `quarantine.quality_rule_results`.
+
+* **block**: the row leaves the clean flow (`intermediate.int_*`) and goes to
+  `quarantine.quarantine_<entity>` with `rule_ids` and readable `reasons`
+  (a row failing 2 rules is 1 quarantine row with 2 reasons).
+* **warn**: the row stays, flagged in `_warn_rules`.
+* **cascade**: an order with a quarantined item is quarantined, and its items, payments and
+  reviews follow it, so no partial order reaches the reports.
+* **nothing disappears**: a test fails the build unless, for every entity,
+  `staging rows = clean rows + quarantined rows`; and the clean models must pass strict
+  key and relationship tests.
+
+On synthetic data, every injected defect is caught by its rule, with exact counts (including
+the cascade). On real Olist (1.55M rows, about 11 s for the whole dbt build), nothing needs
+to be blocked; the warnings are:
+
+| Rule | Rows |
+|---|---:|
+| `REV_ID_SHARED`: the same review id on more than one order | 1,603 |
+| `ORD_WITHOUT_ITEMS`: order with no items | 775 |
+| `PRD_NO_CATEGORY`: product without category | 610 |
+| `ORD_PAYMENT_MISMATCH`: payments differ from items + freight by more than 0.01 | 303 |
+| `PRD_CATEGORY_UNTRANSLATED`: category without English translation | 13 |
+| `ORD_DELIVERED_WITHOUT_DATE`: "delivered" without delivery date | 8 |
+| `ORD_WITHOUT_PAYMENT`: order with no payment | 1 |
+
 ## Results
 
 *TBD (measured on the real Olist dataset in step E8).*
@@ -104,7 +134,7 @@ verifies each file against the SHA-256 list in `src/ecommerce_elt/sources/olist_
 
 **What the raw data looks like** (full report in [docs/profiling](docs/profiling/olist_raw_profile.md)):
 1.55M rows in 9 files. All keys are unique and every foreign key resolves, but there are real
-issues to handle downstream: 380 orders whose payments do not match items + freight, 775 orders
+issues to handle downstream: 303 orders whose payments differ from items + freight by more than 0.01, 775 orders
 with no items, 8 "delivered" orders with no delivery date, 789 review ids reused across orders,
 610 products with no category, 13 products whose category has no English translation, and
 261,831 fully duplicated geolocation rows.
