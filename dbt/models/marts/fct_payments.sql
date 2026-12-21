@@ -1,6 +1,7 @@
 {{ config(
     materialized='incremental',
     incremental_strategy='append',
+    on_schema_change='fail',
     pre_hook="{{ delete_changed_batches() }}",
 ) }}
 -- Grain: one payment line of an order (an order can be paid in several parts).

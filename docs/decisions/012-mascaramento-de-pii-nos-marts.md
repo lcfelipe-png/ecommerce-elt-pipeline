@@ -1,0 +1,16 @@
+## Decisão 012: Mascaramento de PII nos marts com hash salgado e generalização
+**Status:** aprovada (2026-12-21, adendo 1 do plano; implementada na E5b)
+
+**Contexto:** projetos reais exigem LGPD/GDPR; o cliente de freela quer ver que o pipeline não expõe dado pessoal no consumo. O Olist já vem anonimizado pela empresa (ids são hashes, CEP com 5 dígitos, sem nome ou e-mail), mas ainda tem o identificador estável da pessoa, CEP, coordenadas e texto livre das avaliações. Pedido do Felipe: a técnica deve servir para outra base no futuro.
+
+**Decisão:**
+1. Raw e staging guardam o dado como veio (rastreabilidade); os marts só expõem dado mascarado.
+2. A política fica no YAML de cada mart: `config: {meta: {pii: hash | truncate | drop | round}}`, com `pii_length` (padrão 3) e `pii_digits` (padrão 2). O modelo termina com `{{ pii_select('final') }}`, que gera `select * exclude (...) replace (...)`. Estratégia desconhecida é erro de compilação. As expressões usam `adapter.dispatch`, para outro banco trocar só a expressão.
+3. `hash` = SHA-256 de `PII_SALT || valor`, nulo continua nulo. Usado em `customer_unique_id` e `customer_id` (em todas as tabelas, então os joins continuam funcionando). `truncate` = CEP com 3 dígitos. `round` = coordenadas com 2 casas (~1 km; a coordenada é a mediana do CEP, só pontos dentro do Brasil). `drop` = texto da avaliação, que vira `has_review_comment` e `review_comment_length`.
+4. `PII_SALT` mora só no `.env`; `make setup` gera um aleatório (64 hex) sem mostrá-lo e não troca um que já existe. Com `DATA_SOURCE=olist`, um hook `on-run-start` para o dbt antes de construir qualquer coisa se o sal estiver vazio, for o exemplo ou tiver menos de 16 caracteres. Dados sintéticos sem sal usam um sal fixo e público.
+5. Testes: `pii_policy` (por modelo, lê a política do próprio YAML: hash = 64 hex, truncate ≤ n caracteres, round sem casas a mais, drop = coluna ausente) e `not_in_relation` (nenhum id original aparece na coluna mascarada). Em Python: nenhum id, CEP ou texto original em nenhum mart; hash = SHA-256 calculado à parte; outro sal dá outros hashes; dbt para sem sal no Olist; cada teste dbt de PII falha quando se injeta um vazamento.
+6. Os fatos incrementais passam a usar `on_schema_change='fail'`: um warehouse construído antes da mudança exige `--full-refresh`, em vez de manter colunas e linhas antigas sem máscara.
+
+**Alternativas:** (a) mascarar já no raw: descartado, perde a auditoria origem × destino; (b) hash sem sal: descartado, os ids do Olist são públicos e qualquer um refaz o hash; (c) SQL de mascaramento escrito em cada modelo: descartado, não reaproveita em outra base; (d) sal em variável da sessão do DuckDB para não aparecer no SQL compilado: descartado, o dbt-duckdb não garante a mesma sessão para todos os modelos.
+
+**Consequências:** existe um segredo (`PII_SALT`) no `.env`; trocá-lo muda todos os ids mascarados e exige `--full-refresh`. O dbt grava o SQL compilado, com o sal, em `dbt/target` e `dbt/logs` (fora do Git): esses arquivos nunca podem ser publicados, e o relatório da E6b não pode copiar SQL compilado. Fica de fora: tokenização reversível com cofre, controle de acesso por papel e detecção de dado pessoal em texto livre.

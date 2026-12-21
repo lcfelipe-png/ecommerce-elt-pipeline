@@ -124,7 +124,7 @@ to be blocked; the warnings are:
 | `marts.fct_orders` | one order: items, value, payment, delivery days, on-time flag, review score |
 | `marts.fct_order_items` | one item of an order |
 | `marts.fct_payments` | one payment line of an order |
-| `marts.dim_customer` | one person (`customer_unique_id`), location from the latest order |
+| `marts.dim_customer` | one person (hashed `customer_unique_id`), location from the latest order |
 | `marts.dim_product`, `dim_seller`, `dim_date` | product (category in English when translated), seller, calendar |
 | `marts.metrics_monthly` | KPIs per month and customer state |
 | `marts.metrics_category_monthly` | revenue per month and category |
@@ -139,6 +139,34 @@ refresh. Tests prove that loading the batches in three steps gives exactly the s
 full rebuild, including after a batch is reloaded with an order that moved to quarantine.
 A test also recomputes every monthly KPI in plain Python from the source CSVs.
 
+## Personal data (PII)
+
+Olist already anonymized its data (ids are hashes, zip codes keep 5 of 8 digits, no names or
+e-mails). The masking here shows the technique and protects what is still sensitive: the
+stable person id, the zip code, coordinates and the free text of reviews.
+
+Raw and staging keep data as received (so every mart row traces back to its source); **the
+marts only expose masked values**. The policy lives in YAML, not in SQL:
+
+```yaml
+- name: customer_unique_id
+  config: {meta: {pii: hash}}                    # salted SHA-256 (PII_SALT in .env)
+- name: zip_code_prefix
+  config: {meta: {pii: truncate, pii_length: 3}} # region, not street
+- name: latitude
+  config: {meta: {pii: round, pii_digits: 2}}    # ~1 km
+- name: review_comment_message
+  config: {meta: {pii: drop}}                    # kept only as has_comment / length
+```
+
+A model ends with `{{ pii_select('final') }}` and the macro in `dbt/macros/pii.sql` applies
+whatever its YAML says, so the same file works on another project. A `pii_policy` test checks
+every built table against its own policy, and `not_in_relation` checks that no original id
+appears in a masked column. `make setup` writes a random `PII_SALT` to `.env`; with
+`DATA_SOURCE=olist`, dbt refuses to start without one. Python tests check that no original id,
+zip code or review text appears anywhere in the marts. dbt writes compiled SQL (with the salt)
+to `dbt/target` and `dbt/logs`, which are git-ignored: never publish them.
+
 ## Results
 
 Measured on the real Olist dataset (4-core VM; more in step E8):
@@ -147,7 +175,7 @@ Measured on the real Olist dataset (4-core VM; more in step E8):
 |---|---:|
 | Rows in / batches | 1,550,922 rows in 635 daily batches |
 | Load (split + raw load) | ~50 s, 0 rows rejected |
-| dbt build (142 models and tests) | ~15 s full, 0 errors |
+| dbt build (152 models and tests) | ~12–15 s full, 0 errors |
 | Rows quarantined | 0 (7 warning rules, largest: 1,603 shared review ids) |
 | Valid sales / customers | 98,207 orders from 96,096 customers |
 | Revenue (items + freight) | R$ 15,735,527 · average ticket R$ 160.23 |

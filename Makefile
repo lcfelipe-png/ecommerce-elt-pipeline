@@ -13,8 +13,9 @@ DBT_DIRS = --project-dir dbt --profiles-dir dbt
 
 .PHONY: setup test lint fmt split load ingest data-olist data-synthetic profile dbt-debug dbt-parse dbt-build run clean
 
-setup:            ## Install locked dependencies into .venv
+setup:            ## Install locked dependencies into .venv; create .env with a random PII_SALT
 	uv sync --frozen
+	uv run python -m ecommerce_elt.envfile
 
 test:             ## Python tests
 	uv run pytest

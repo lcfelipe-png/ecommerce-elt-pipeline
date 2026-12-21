@@ -2,16 +2,40 @@ version: 2
 
 models:
   - name: dim_customer
-    description: One row per person (customer_unique_id); location from the latest order.
+    description: >
+      One row per person (customer_unique_id); location from the latest order.
+      PII masked per column meta (macros/pii.sql, decision 012).
+    data_tests: [pii_policy]
     columns:
       - name: customer_unique_id
-        data_tests: [not_null, unique]
+        description: Salted SHA-256 of the person id (PII_SALT). Same person, same hash.
+        config: {meta: {pii: hash}}
+        data_tests:
+          - not_null
+          - unique
+          - not_in_relation:
+              arguments: {to: ref('int_customers'), field: customer_unique_id}
+      - name: zip_code_prefix
+        description: First 3 digits of the zip code (region, not street).
+        config: {meta: {pii: truncate, pii_length: 3}}
+      - name: latitude
+        description: Median of the zip prefix, rounded to 2 decimals (~1 km).
+        config: {meta: {pii: round, pii_digits: 2}}
+      - name: longitude
+        config: {meta: {pii: round, pii_digits: 2}}
       - name: state
         data_tests: [not_null]
   - name: dim_seller
+    data_tests: [pii_policy]
     columns:
       - name: seller_id
         data_tests: [not_null, unique]
+      - name: zip_code_prefix
+        config: {meta: {pii: truncate, pii_length: 3}}
+      - name: latitude
+        config: {meta: {pii: round, pii_digits: 2}}
+      - name: longitude
+        config: {meta: {pii: round, pii_digits: 2}}
   - name: dim_product
     columns:
       - name: product_id
@@ -24,13 +48,26 @@ models:
         data_tests: [not_null, unique]
   - name: fct_orders
     description: One row per clean order, with item, payment, delivery and review measures.
+    data_tests: [pii_policy]
     columns:
       - name: order_id
         data_tests: [not_null, unique]
       - name: customer_unique_id
+        config: {meta: {pii: hash}}
         data_tests:
           - relationships:
               arguments: {to: ref('dim_customer'), field: customer_unique_id}
+      - name: customer_id
+        description: Salted hash of the per-order customer id.
+        config: {meta: {pii: hash}}
+        data_tests:
+          - not_in_relation:
+              arguments: {to: ref('int_customers'), field: customer_id}
+      - name: review_comment_message
+        description: Not in the table (free text); see has_review_comment, review_comment_length.
+        config: {meta: {pii: drop}}
+      - name: has_review_comment
+        description: The order's latest review has a comment.
       - name: purchase_date
         data_tests:
           - relationships:
@@ -39,9 +76,15 @@ models:
         data_tests: [not_null]
   - name: fct_order_items
     data_tests:
+      - pii_policy
       - unique:
           arguments: {column_name: "order_id || '|' || order_item_id"}
     columns:
+      - name: customer_unique_id
+        config: {meta: {pii: hash}}
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_unique_id}
       - name: order_id
         data_tests:
           - relationships:

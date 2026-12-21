@@ -68,3 +68,8 @@ models:
     columns:
       - name: product_id
         data_tests: [not_null, unique]
+  - name: int_zip_coordinates
+    description: Median coordinates per zip prefix, points outside Brazil ignored.
+    columns:
+      - name: zip_code_prefix
+        data_tests: [not_null, unique]
