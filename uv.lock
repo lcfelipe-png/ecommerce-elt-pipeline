@@ -353,6 +353,11 @@ dependencies = [
     { name = "duckdb" },
 ]
 
+[package.optional-dependencies]
+kaggle = [
+    { name = "kagglehub" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -366,7 +371,9 @@ requires-dist = [
     { name = "dbt-core", specifier = ">=1.12,<1.13" },
     { name = "dbt-duckdb", specifier = ">=1.12,<1.13" },
     { name = "duckdb", specifier = ">=1.1" },
+    { name = "kagglehub", marker = "extra == 'kaggle'", specifier = ">=1.0" },
 ]
+provides-extras = ["kaggle"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -465,6 +472,37 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "kagglehub"
+version = "1.0.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "kagglesdk" },
+    { name = "packaging" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/60/a4/b8780c459360685fc3adf4588a1592be2329de13170302abe98c04f44099/kagglehub-1.0.3.tar.gz", hash = "sha256:1ce657f17f836992bf9c341d4b203380e33beed336dffff970af10457424778b", size = 124370, upload-time = "2026-10-21T23:02:33.551Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0e/49/008002e0bf9bb4cfca85ce5e44314aef39f9a33dd15e31904d659ebca2d8/kagglehub-1.0.3-py3-none-any.whl", hash = "sha256:332f667ea08a173f6fd8e379291b45fafce03351a32582e1500c247b41510d93", size = 73331, upload-time = "2026-10-21T23:02:32.326Z" },
+]
+
+[[package]]
+name = "kagglesdk"
+version = "0.1.40"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "protobuf" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/55/cd/1ba3c20f820ce4e097888d9cabbbead4dd370e2b2a8b167355af5b74ab01/kagglesdk-0.1.40.tar.gz", hash = "sha256:673930d115f4606a020ea5637c3b2582f4d4adb9e91c0590511ff3bb248e88c0", size = 253692, upload-time = "2026-12-16T00:48:11.89Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ce/30/7d4a9376a59dd7a48deb615dceaaaaf93477c01da10c6d8298c37ad56da0/kagglesdk-0.1.40-py3-none-any.whl", hash = "sha256:0c5d1cbca7372eead1147ec3dd2727801cec1e59bfb8c9967e2500b1272a3f6a", size = 305940, upload-time = "2026-12-16T00:48:10.787Z" },
 ]
 
 [[package]]

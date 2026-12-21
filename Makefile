@@ -11,7 +11,7 @@ export DBT_DUCKDB_PATH := $(abspath $(DUCKDB_PATH))
 DBT = uv run dbt --no-use-colors
 DBT_DIRS = --project-dir dbt --profiles-dir dbt
 
-.PHONY: setup test lint fmt dbt-debug dbt-parse dbt-build run clean
+.PHONY: setup test lint fmt data-olist data-synthetic profile dbt-debug dbt-parse dbt-build run clean
 
 setup:            ## Install locked dependencies into .venv
 	uv sync --frozen
@@ -27,6 +27,21 @@ lint:             ## Python + SQL lint
 fmt:
 	uv run ruff format .
 	uv run ruff check --fix .
+
+data-olist:       ## Get Olist CSVs into data/raw/olist (Kaggle, or OLIST_FROM_DIR=...) + SHA-256 check
+ifdef OLIST_FROM_DIR
+	uv run python -m ecommerce_elt.sources.download --from-dir "$(OLIST_FROM_DIR)"
+else
+	uv run --extra kaggle python -m ecommerce_elt.sources.download
+endif
+
+data-synthetic:   ## Synthetic Olist-shaped data with injected defects + ground_truth.csv
+	uv run python -m ecommerce_elt.synthetic --out-dir data/raw/synthetic
+
+profile:          ## Raw data profile of the real Olist files -> docs/profiling/
+	uv run python -m ecommerce_elt.sources.download --verify-only
+	uv run python -m ecommerce_elt.profiling --source-dir data/raw/olist \
+		--out docs/profiling/olist_raw_profile.md
 
 dbt-debug:
 	$(DBT) debug $(DBT_DIRS)
