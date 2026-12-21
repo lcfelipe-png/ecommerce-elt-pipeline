@@ -4,11 +4,11 @@
                  'products', 'sellers', 'geolocation', 'product_category_name_translation'] %}
 with counts as (
     {% for t in tables %}
-    select
-        '{{ t }}' as table_name,
-        (select count(*) from {{ source('raw', t) }}) as raw_rows,
-        (select count(*) from {{ ref('stg_' ~ t) }}) as staging_rows
-    {% if not loop.last %}union all{% endif %}
+        select
+            '{{ t }}' as table_name,
+            (select count(*) from {{ source('raw', t) }}) as raw_rows,
+            (select count(*) from {{ ref('stg_' ~ t) }}) as staging_rows
+        {% if not loop.last %}union all{% endif %}
     {% endfor %}
 )
 
