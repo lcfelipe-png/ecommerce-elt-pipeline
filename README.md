@@ -1,6 +1,6 @@
 # E-commerce ELT Pipeline with Auditable Data Quality
 
-> **Status: work in progress (step E2 of 8).** Sections marked *TBD* are filled as each step is delivered.
+> **Status: work in progress (step E3 of 8).** Sections marked *TBD* are filled as each step is delivered.
 
 ## Business problem
 
@@ -70,6 +70,22 @@ docker build -t ecommerce-elt . && docker run --rm ecommerce-elt
 
 On the real Olist data: 1,550,922 rows in 635 batches, loaded in about 50 s on a 4-core VM,
 0 rows rejected, and the raw tables match the source files value for value.
+
+## Staging (dbt)
+
+`staging.stg_*` (one view per source table) types every column and standardizes text:
+
+* decimals accept `12.50`, `12,50` and `1.234,56`; timestamps accept ISO and `dd/mm/yyyy`;
+* cities lower-case without accents (`São Paulo` → `sao paulo`), states upper-case, zip
+  prefixes left-padded to 5 digits; Olist's misspelled `*_lenght` columns renamed;
+* any value that is present but cannot be read is listed in `_parse_errors` (never silently
+  turned into NULL), and lineage columns (`_batch_id`, `_row_number`, ...) are kept;
+* a test checks that every staging view has exactly as many rows as its raw table.
+
+Tests: null keys stop the build; duplicates, unknown codes, orphans and parse errors are
+warnings, handled by quarantine rules in the next step. On real Olist all 47 staging tests
+run in about 7 s: every value parses, and the only warning is the 13 products whose category
+has no English translation.
 
 ## Results
 

@@ -1,0 +1,172 @@
+version: 2
+
+# Severity policy (step E3):
+#   error -> structural problems that make a row unusable as a key (null keys).
+#   warn  -> content problems (duplicates, unknown codes, orphans, unparseable values).
+#            They are reported here and handled by the quarantine rules in step E4,
+#            so a bad row never stops the pipeline and never disappears silently.
+
+models:
+  - name: stg_orders
+    description: One row per order line received, typed. Timestamps accept ISO or Brazilian dd/mm/yyyy.
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique:
+              config: {severity: warn}
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_customers'), field: customer_id}
+              config: {severity: warn}
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_order_items
+    description: One row per item of an order. Decimals accept 12.50, 12,50 and 1.234,56.
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || order_item_id"}
+          config: {severity: warn}
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+              config: {severity: warn}
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_products'), field: product_id}
+              config: {severity: warn}
+      - name: seller_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_sellers'), field: seller_id}
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_order_payments
+    description: One row per payment of an order (an order can be paid in several parts).
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || payment_sequential"}
+          config: {severity: warn}
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+              config: {severity: warn}
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [credit_card, boleto, voucher, debit_card, not_defined]}
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_order_reviews
+    description: >
+      One row per review line. In real Olist a review_id can be shared by several orders,
+      so the key is (review_id, order_id).
+    data_tests:
+      - unique:
+          arguments: {column_name: "review_id || '|' || order_id"}
+          config: {severity: warn}
+    columns:
+      - name: review_id
+        data_tests: [not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_customers
+    description: One row per customer_id (Olist creates one per order; customer_unique_id is the person).
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - unique:
+              config: {severity: warn}
+      - name: customer_state
+        data_tests: &uf
+          - accepted_values:
+              arguments:
+                values: [AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO]
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_sellers
+    columns:
+      - name: seller_id
+        data_tests:
+          - not_null
+          - unique:
+              config: {severity: warn}
+      - name: seller_state
+        data_tests: *uf
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_products
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+          - unique:
+              config: {severity: warn}
+      - name: product_category_name
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_product_category_name_translation'), field: product_category_name}
+              config: {severity: warn}
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_geolocation
+    description: Several coordinates per zip prefix; no natural key. Cities without accents.
+    columns:
+      - name: _parse_errors
+        data_tests:
+          - empty_list:
+              config: {severity: warn}
+
+  - name: stg_product_category_name_translation
+    columns:
+      - name: product_category_name
+        data_tests:
+          - not_null
+          - unique:
+              config: {severity: warn}
