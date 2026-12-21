@@ -14,4 +14,4 @@ jobs:
       - run: make lint
       - run: make test
       - run: make dbt-debug
-      - run: make dbt-build
+      - run: make run  # synthetic data end to end: split, load, dbt build
