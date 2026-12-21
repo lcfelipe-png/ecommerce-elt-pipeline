@@ -14,6 +14,5 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 RUN uv sync --frozen --no-dev
 
-# Same steps as `make run` (the image has no `make`; keep both in sync until the
-# pipeline CLI replaces them in step E2).
-CMD ["uv", "run", "--no-sync", "dbt", "build", "--project-dir", "dbt", "--profiles-dir", "dbt"]
+# Same entry point as `make run`.
+CMD ["uv", "run", "--no-sync", "python", "-m", "ecommerce_elt.pipeline", "run"]

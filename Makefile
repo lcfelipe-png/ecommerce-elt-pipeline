@@ -11,7 +11,7 @@ export DBT_DUCKDB_PATH := $(abspath $(DUCKDB_PATH))
 DBT = uv run dbt --no-use-colors
 DBT_DIRS = --project-dir dbt --profiles-dir dbt
 
-.PHONY: setup test lint fmt data-olist data-synthetic profile dbt-debug dbt-parse dbt-build run clean
+.PHONY: setup test lint fmt split load ingest data-olist data-synthetic profile dbt-debug dbt-parse dbt-build run clean
 
 setup:            ## Install locked dependencies into .venv
 	uv sync --frozen
@@ -52,7 +52,17 @@ dbt-parse:
 dbt-build:
 	$(DBT) build $(DBT_DIRS)
 
-run: dbt-build    ## Full pipeline (grows step by step: load -> dbt build -> dashboard)
+split:            ## Source CSVs -> data/landing/<source>/<batch>/ (daily batches)
+	uv run python -m ecommerce_elt.pipeline split
+
+load:             ## Load every landing batch into DuckDB raw.* (idempotent)
+	uv run python -m ecommerce_elt.pipeline load
+
+ingest:           ## split + load
+	uv run python -m ecommerce_elt.pipeline ingest
+
+run:              ## Full pipeline: split -> load -> dbt build (dashboard added in E7)
+	uv run python -m ecommerce_elt.pipeline run
 
 clean:
 	$(DBT) clean $(DBT_DIRS)

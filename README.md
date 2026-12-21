@@ -1,6 +1,6 @@
 # E-commerce ELT Pipeline with Auditable Data Quality
 
-> **Status: work in progress (step E1 of 8).** Sections marked *TBD* are filled as each step is delivered.
+> **Status: work in progress (step E2 of 8).** Sections marked *TBD* are filled as each step is delivered.
 
 ## Business problem
 
@@ -34,6 +34,9 @@ make setup
 make run
 ```
 
+By default this runs on generated synthetic data, so no download or account is needed.
+To run on the real Olist dataset: `make data-olist`, then set `DATA_SOURCE=olist` in `.env`.
+
 Or with Docker (runs the same pipeline steps as `make run`):
 
 ```bash
@@ -46,11 +49,27 @@ docker build -t ecommerce-elt . && docker run --rm ecommerce-elt
 |---|---|
 | `make test` | Python tests (pytest) |
 | `make lint` | ruff + sqlfluff |
+| `make split` | splits the source into daily batches under `data/landing/<source>/<batch>/` |
+| `make load` | loads every batch into DuckDB `raw.*` (re-running is safe: unchanged files are skipped, changed ones replace their batch) |
 | `make data-olist` | gets the 9 Olist CSVs into `data/raw/olist` (Kaggle, or `OLIST_FROM_DIR=...`) and checks their SHA-256 |
 | `make data-synthetic` | writes Olist-shaped synthetic data with injected defects and `ground_truth.csv` |
 | `make profile` | raw data profile of Olist → [docs/profiling/olist_raw_profile.md](docs/profiling/olist_raw_profile.md) |
 | `make dbt-debug` | checks dbt can reach DuckDB |
 | `make dbt-build` | runs dbt models and tests |
+
+## How loading works
+
+* **Batches**: orders go to the day they were placed; items, payments and reviews follow their
+  order; reference tables (products, sellers, geolocation, translation) go to a `reference`
+  batch; anything that cannot be placed goes to `unassigned`. The split is reconciled per table.
+* **Raw = text, as received**: every column is loaded as text (types are handled in dbt), with
+  `_batch_id`, `_load_id`, `_source_file`, `_file_sha256`, `_row_number` and `_loaded_at`.
+* **Nothing disappears**: unreadable rows go to `raw._rejected` with a reason and the raw text;
+  each load checks `rows read = rows loaded + rows rejected` before committing.
+* **Audit**: every load attempt (loaded, unchanged or failed) is in `audit.load_log`.
+
+On the real Olist data: 1,550,922 rows in 635 batches, loaded in about 50 s on a 4-core VM,
+0 rows rejected, and the raw tables match the source files value for value.
 
 ## Results
 
