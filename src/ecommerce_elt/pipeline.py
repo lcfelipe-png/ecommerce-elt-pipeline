@@ -46,29 +46,38 @@ def cmd_split(s: Settings) -> None:
           f"{len(manifest.batches)} batches in {s.landing_dir}; reconciled per table")  # fmt: skip
 
 
-def cmd_load(s: Settings, batches: list[str] | None, force: bool) -> None:
+def cmd_load(s: Settings, batches: list[str] | None, force: bool) -> bool:
+    """Load batches; return True when the reference batch was (re)loaded."""
     s.duckdb_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     status: Counter = Counter()
     rows = Counter()
+    reference_changed = False
     with duckdb.connect(str(s.duckdb_path)) as con:
         loader.ensure_schema(con)
         for batch in batches or batching.list_batches(s.landing_dir):
             for r in loader.load_batch(con, s.landing_dir, batch, force):
                 status[r.status] += 1
+                reference_changed |= batch == batching.REFERENCE_BATCH and r.status == "loaded"
                 rows.update(read=r.rows_read, loaded=r.rows_loaded, rejected=r.rows_rejected)
     print(f"files: {dict(status)} | rows read {rows['read']:,}, loaded {rows['loaded']:,}, "
           f"rejected {rows['rejected']:,} | {time.perf_counter() - started:.1f}s")  # fmt: skip
+    return reference_changed
 
 
-def cmd_dbt_build(s: Settings) -> None:
+def cmd_dbt_build(s: Settings, full_refresh: bool = False) -> None:
+    """dbt build; --full-refresh when reference data changed (facts are incremental by day)."""
     import os
 
     from dbt.cli.main import dbtRunner
 
     os.environ["DBT_DUCKDB_PATH"] = str(s.duckdb_path)
     d = str(s.dbt_project_dir)
-    if not dbtRunner().invoke(["build", "--project-dir", d, "--profiles-dir", d]).success:
+    args = ["build", "--project-dir", d, "--profiles-dir", d]
+    if full_refresh:
+        args.append("--full-refresh")
+        print("reference data changed: dbt build --full-refresh")
+    if not dbtRunner().invoke(args).success:
         raise SystemExit("dbt build failed")
 
 
@@ -80,7 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     p_load.add_argument("--batch", action="append", help="batch id; repeat for several")
     p_load.add_argument("--force", action="store_true", help="reload unchanged files too")
     sub.add_parser("ingest")
-    sub.add_parser("run")
+    p_run = sub.add_parser("run")
+    p_run.add_argument("--full-refresh", action="store_true", help="rebuild every fact table")
     args = parser.parse_args(argv)
     s = load_settings()
     if args.cmd == "split":
@@ -89,9 +99,9 @@ def main(argv: list[str] | None = None) -> int:
         cmd_load(s, args.batch, args.force)
     elif args.cmd in ("ingest", "run"):
         cmd_split(s)
-        cmd_load(s, None, False)
+        reference_changed = cmd_load(s, None, False)
         if args.cmd == "run":
-            cmd_dbt_build(s)
+            cmd_dbt_build(s, full_refresh=reference_changed or args.full_refresh)
     return 0
 
 

@@ -1,6 +1,6 @@
 # E-commerce ELT Pipeline with Auditable Data Quality
 
-> **Status: work in progress (step E4 of 8).** Sections marked *TBD* are filled as each step is delivered.
+> **Status: work in progress (step E5 of 8).** Sections marked *TBD* are filled as each step is delivered.
 
 ## Business problem
 
@@ -117,9 +117,42 @@ to be blocked; the warnings are:
 | `ORD_DELIVERED_WITHOUT_DATE`: "delivered" without delivery date | 8 |
 | `ORD_WITHOUT_PAYMENT`: order with no payment | 1 |
 
+## Marts (star schema)
+
+| Table | Grain |
+|---|---|
+| `marts.fct_orders` | one order: items, value, payment, delivery days, on-time flag, review score |
+| `marts.fct_order_items` | one item of an order |
+| `marts.fct_payments` | one payment line of an order |
+| `marts.dim_customer` | one person (`customer_unique_id`), location from the latest order |
+| `marts.dim_product`, `dim_seller`, `dim_date` | product (category in English when translated), seller, calendar |
+| `marts.metrics_monthly` | KPIs per month and customer state |
+| `marts.metrics_category_monthly` | revenue per month and category |
+
+Metric definitions are in [decision 016](docs/decisions/016-estrela-metricas-e-incremental-por-lote.md):
+a sale is any order not canceled or unavailable; revenue is items + freight; "on time" compares
+the delivery date with the estimated date.
+
+Facts are **incremental by daily batch**: a batch whose files were (re)loaded is deleted and
+rebuilt whole; untouched batches are left alone; a change in reference data triggers a full
+refresh. Tests prove that loading the batches in three steps gives exactly the same facts as a
+full rebuild, including after a batch is reloaded with an order that moved to quarantine.
+A test also recomputes every monthly KPI in plain Python from the source CSVs.
+
 ## Results
 
-*TBD (measured on the real Olist dataset in step E8).*
+Measured on the real Olist dataset (4-core VM; more in step E8):
+
+| | |
+|---|---:|
+| Rows in / batches | 1,550,922 rows in 635 daily batches |
+| Load (split + raw load) | ~50 s, 0 rows rejected |
+| dbt build (142 models and tests) | ~15 s full, 0 errors |
+| Rows quarantined | 0 (7 warning rules, largest: 1,603 shared review ids) |
+| Valid sales / customers | 98,207 orders from 96,096 customers |
+| Revenue (items + freight) | R$ 15,735,527 · average ticket R$ 160.23 |
+| Delivery | 93.2% on time · 12.5 days on average |
+| Average review score | 4.12 |
 
 ## Design decisions
 

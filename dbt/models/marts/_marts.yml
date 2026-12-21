@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: One row per person (customer_unique_id); location from the latest order.
+    columns:
+      - name: customer_unique_id
+        data_tests: [not_null, unique]
+      - name: state
+        data_tests: [not_null]
+  - name: dim_seller
+    columns:
+      - name: seller_id
+        data_tests: [not_null, unique]
+  - name: dim_product
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: category
+        data_tests: [not_null]
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [not_null, unique]
+  - name: fct_orders
+    description: One row per clean order, with item, payment, delivery and review measures.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_unique_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_unique_id}
+      - name: purchase_date
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: order_value
+        data_tests: [not_null]
+  - name: fct_order_items
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || order_item_id"}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_orders'), field: order_id}
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_id}
+      - name: seller_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_seller'), field: seller_id}
+  - name: fct_payments
+    data_tests:
+      - unique:
+          arguments: {column_name: "order_id || '|' || payment_sequential"}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_orders'), field: order_id}
+  - name: metrics_monthly
+    data_tests:
+      - unique:
+          arguments: {column_name: "cast(purchase_month as varchar) || '|' || customer_state"}
+  - name: metrics_category_monthly
+    data_tests:
+      - unique:
+          arguments: {column_name: "cast(purchase_month as varchar) || '|' || category"}

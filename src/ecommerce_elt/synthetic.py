@@ -25,7 +25,7 @@ GROUND_TRUTH_COLUMNS = ("table", "row_number", "row_key", "defect")
 TS = "%Y-%m-%d %H:%M:%S"
 BR_TS = "%d/%m/%Y %H:%M:%S"
 
-ORDER_STATUSES = ("delivered",) * 17 + ("shipped", "canceled", "invoiced")
+ORDER_STATUSES = ("delivered",) * 16 + ("shipped", "canceled", "invoiced", "unavailable")
 PAYMENT_TYPES = ("credit_card", "boleto", "voucher", "debit_card")
 STATES = ("SP", "RJ", "MG", "RS", "PR", "SC", "BA", "PE", "DF", "GO")
 CITIES = {"SP": "sao paulo", "RJ": "rio de janeiro", "MG": "belo horizonte", "RS": "porto alegre",
