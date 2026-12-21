@@ -1,0 +1,9 @@
+ecommerce_elt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Absolute path, set by the Makefile from DUCKDB_PATH (.env). No default on purpose:
+      # a relative default would depend on the folder dbt is launched from.
+      path: "{{ env_var('DBT_DUCKDB_PATH') }}"
+      threads: 4

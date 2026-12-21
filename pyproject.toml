@@ -1,0 +1,38 @@
+[project]
+name = "ecommerce-elt-pipeline"
+version = "0.1.0"
+description = "ELT pipeline for public e-commerce data: Python load, DuckDB, dbt, data quality with quarantine and reconciliation, Streamlit dashboard."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "dbt-core>=1.12,<1.13",
+    "dbt-duckdb>=1.12,<1.13",
+    "duckdb>=1.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.17",
+    "sqlfluff>=4.6",
+    "sqlfluff-templater-dbt>=4.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ecommerce_elt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
