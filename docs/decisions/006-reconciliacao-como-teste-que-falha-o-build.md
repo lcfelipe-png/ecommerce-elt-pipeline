@@ -1,5 +1,5 @@
 ## Decisão 006: Reconciliação como teste que falha o build
-**Status:** aprovada (2026-12-21)
+**Status:** substituída por 017 (2026-12-22)
 
 **Contexto:** rastreabilidade — nada some sem registro.
 

@@ -139,6 +139,21 @@ refresh. Tests prove that loading the batches in three steps gives exactly the s
 full rebuild, including after a batch is reloaded with an order that moved to quarantine.
 A test also recomputes every monthly KPI in plain Python from the source CSVs.
 
+## Reconciliation
+
+`audit.reconciliation` has one row per source table and daily batch, and the build fails
+unless all three accounts close:
+
+| Account | Rule |
+|---|---|
+| Load | rows read from the file − rows rejected = rows in the raw layer |
+| Rows | rows read = rejected + quarantined + published |
+| Money | staging amount = quarantined amount + published amount (items, payments) |
+
+"Published" means the fact table for order data, and the clean model for reference data
+(`published_in` says which). Tests delete one row from a fact, one row from the quarantine
+and one row from raw, and take one cent off a price: each one fails the build.
+
 ## Personal data (PII)
 
 Olist already anonymized its data (ids are hashes, zip codes keep 5 of 8 digits, no names or
@@ -175,7 +190,8 @@ Measured on the real Olist dataset (4-core VM; more in step E8):
 |---|---:|
 | Rows in / batches | 1,550,922 rows in 635 daily batches |
 | Load (split + raw load) | ~50 s, 0 rows rejected |
-| dbt build (152 models and tests) | ~12–15 s full, 0 errors |
+| dbt build (157 models and tests) | ~20 s full, 0 errors |
+| Reconciliation | 9 tables × 635 batches: 1,550,922 rows read = 0 rejected + 0 quarantined + 1,550,922 published |
 | Rows quarantined | 0 (7 warning rules, largest: 1,603 shared review ids) |
 | Valid sales / customers | 98,207 orders from 96,096 customers |
 | Revenue (items + freight) | R$ 15,735,527 · average ticket R$ 160.23 |

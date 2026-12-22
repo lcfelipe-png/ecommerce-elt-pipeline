@@ -14,3 +14,10 @@ sources:
       - name: sellers
       - name: geolocation
       - name: product_category_name_translation
+
+  - name: audit
+    description: Written by the Python loader (src/ecommerce_elt/loader.py).
+    schema: audit
+    tables:
+      - name: load_log
+        description: One row per file per load attempt (loaded, unchanged or failed).

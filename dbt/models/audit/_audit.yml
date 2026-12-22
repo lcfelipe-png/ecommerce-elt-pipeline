@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: reconciliation
+    description: >
+      Source-to-target reconciliation per entity and daily batch. rows_read = rows_rejected +
+      rows_quarantined + rows_published; staging amount = quarantined + published amount.
+      Any status 'mismatch' fails the build (tests/assert_reconciliation_closes.sql).
+    data_tests:
+      - unique:
+          arguments: {column_name: "entity || '|' || batch_id"}
+    columns:
+      - name: entity
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [orders, order_items, order_payments, order_reviews, customers,
+                         products, sellers, geolocation, product_category_name_translation]
+      - name: published_in
+        description: Where a row counts as published (fact table, or clean model for reference data).
+        data_tests: [not_null]
+      - name: status
+        description: ok, or mismatch when any difference is not zero.
