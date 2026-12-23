@@ -1,0 +1,16 @@
+## Decision 012: PII masking in the marts with a salted hash and generalization
+**Status:** approved (2026-12-21, plan addendum 1; implemented in step E5b)
+
+**Context:** real projects must comply with LGPD/GDPR; a freelance client wants to see that the pipeline does not expose personal data where it is consumed. Olist is already anonymized by the company (ids are hashes, 5-digit zip prefix, no name or e-mail), but it still has the stable person id, zip code, coordinates and the free text of reviews. Requirement from the author: the technique must work on another database in the future.
+
+**Decision:**
+1. Raw and staging keep data as received (traceability); the marts only expose masked data.
+2. The policy lives in each mart's YAML: `config: {meta: {pii: hash | truncate | drop | round}}`, with `pii_length` (default 3) and `pii_digits` (default 2). The model ends with `{{ pii_select('final') }}`, which generates `select * exclude (...) replace (...)`. An unknown strategy is a compilation error. The expressions use `adapter.dispatch`, so another database only swaps the expression.
+3. `hash` = SHA-256 of `PII_SALT || value`; null stays null. Used for `customer_unique_id` and `customer_id` (in every table, so joins still work). `truncate` = zip code cut to 3 digits. `round` = coordinates with 2 decimals (~1 km; the coordinate is the median of the zip prefix, using only points inside Brazil). `drop` = review text, replaced by `has_review_comment` and `review_comment_length`.
+4. `PII_SALT` lives only in `.env`; `make setup` generates a random one (64 hex characters) without printing it, and never replaces an existing one. With `DATA_SOURCE=olist`, an `on-run-start` hook stops dbt before building anything if the salt is empty, is the example value or is shorter than 16 characters. Synthetic data without a salt uses a fixed, public salt.
+5. Tests: `pii_policy` (per model, reads the policy from the model's own YAML: hash = 64 hex characters, truncate ≤ n characters, round with no extra decimals, drop = column absent) and `not_in_relation` (no original id appears in the masked column). In Python: no original id, zip code or text in any mart; hash = SHA-256 computed independently; another salt gives other hashes; dbt stops without a salt on Olist; each dbt PII test fails when a leak is injected.
+6. Incremental facts now use `on_schema_change='fail'`: a warehouse built before the change requires `--full-refresh`, instead of keeping old unmasked columns and rows.
+
+**Alternatives:** (a) mask in raw already: rejected, it loses the source-to-target audit; (b) hash without a salt: rejected, Olist ids are public and anyone can recompute the hash; (c) masking SQL written in each model: rejected, not reusable on another database; (d) salt in a DuckDB session variable so it does not appear in compiled SQL: rejected, dbt-duckdb does not guarantee the same session for every model.
+
+**Consequences:** a secret (`PII_SALT`) exists in `.env`; changing it changes every masked id and requires `--full-refresh`. dbt writes compiled SQL, with the salt, to `dbt/target` and `dbt/logs` (outside Git): those files must never be published, and the E6b report must not copy compiled SQL. Out of scope: reversible tokenization with a vault, role-based access control and detection of personal data in free text.

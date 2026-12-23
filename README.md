@@ -162,7 +162,7 @@ the cascade). On real Olist nothing needs to be blocked; the warnings are:
 | `marts.metrics_monthly` | KPIs per month and customer state |
 | `marts.metrics_category_monthly` | revenue per month and category |
 
-Metric definitions are in [decision 016](docs/decisions/016-estrela-metricas-e-incremental-por-lote.md):
+Metric definitions are in [decision 016](docs/decisions/016-star-schema-metrics-and-batch-incremental.md):
 a sale is any order not canceled or unavailable; revenue is items + freight; "on time" compares
 the delivery date with the estimated date.
 
@@ -298,8 +298,8 @@ still closes for every batch.
 
 ## Design decisions
 
-18 decision records in [docs/decisions/](docs/decisions/) (in Portuguese): context, decision,
-alternatives and consequences, including the ones replaced along the way. Examples: why
+19 decision records in [docs/decisions/](docs/decisions/): context, decision, alternatives
+and consequences, including the ones superseded along the way. Examples: why
 DuckDB and dbt-core instead of a server database, why raw is text only, why reconciliation
 fails the build, why no Data Vault in this project.
 

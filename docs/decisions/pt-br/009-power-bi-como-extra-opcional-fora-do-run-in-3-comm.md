@@ -1,5 +1,5 @@
 ## Decisão 009: Power BI como extra opcional, fora do "run in 3 commands"
-**Status:** aprovada (2026-12-21)
+**Status:** substituída por 019 (2026-12-23)
 
 **Contexto:** clientes de BI pedem Power BI, mas ele não roda em Docker/Linux.
 
