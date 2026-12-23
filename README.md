@@ -1,6 +1,28 @@
 # E-commerce ELT Pipeline with Auditable Data Quality
 
-> **Status: work in progress (step E5 of 8).** Sections marked *TBD* are filled as each step is delivered.
+From raw CSV files to a star schema and a dashboard, where **every source row is accounted
+for**: it reaches the reports, or it sits in quarantine with a reason, or it was rejected at
+load with the raw text kept. The build fails if a single row or a single cent goes missing.
+Built on the public Olist e-commerce dataset (1.55M rows) with Python, DuckDB, dbt and
+Streamlit.
+
+**Highlights**
+
+- **Reconciliation that fails the build:** per table and daily batch, rows read = rejected +
+  quarantined + published, and money in = money out. On Olist: 1,550,922 rows, 0 differences.
+- **42 quality rules in one catalog** (29 block, 13 warn), with quarantine that cascades from
+  an order to its items, payments and reviews. Synthetic data with 13 injected defect types
+  and a ground-truth file proves each rule catches exactly what it should.
+- **Incremental by daily batch** and idempotent: reloading a day replaces it; tests prove
+  that loading in steps gives exactly the same facts as a full rebuild.
+- **PII masking driven by YAML** (`meta: {pii: hash | truncate | round | drop}`), with a
+  salted hash and tests proving no original id, zip code or review text reaches the marts.
+- **Generic data quality report**: a 0-100 score per table from dbt's own artifacts, usable
+  on any dbt project.
+- **158 Python tests + 113 dbt tests**, deliberately broken code checked against them at
+  every step (mutation testing by hand), CI in about 2 minutes.
+
+![Sales dashboard](docs/img/dashboard-sales.png)
 
 ## Business problem
 
@@ -12,17 +34,23 @@ quarantine with a reason.
 
 ```mermaid
 flowchart LR
-    A[Olist CSVs] --> B[Python extract/load<br/>daily batches, audit log]
-    B --> C[(DuckDB raw)]
-    C --> D[dbt staging]
-    D --> E[dbt intermediate<br/>business rules]
-    E --> F[dbt marts<br/>star schema]
-    E --> Q[quarantine<br/>row + reason]
-    F --> R[reconciliation<br/>in = marts + quarantine + rejected]
+    A[CSV files<br/>Olist or synthetic] --> B[Python split + load<br/>daily batches, idempotent]
+    B --> C[(DuckDB raw<br/>text as received)]
+    B --> J[raw._rejected<br/>audit.load_log]
+    C --> D[dbt staging<br/>types, BR formats]
+    D --> E[dbt intermediate<br/>42 quality rules]
+    E --> Q[quarantine<br/>row + reasons]
+    E --> F[dbt marts<br/>star schema, PII masked]
+    F --> M[metrics]
+    J --> R[audit.reconciliation<br/>read = rejected + quarantined + published]
     Q --> R
+    F --> R
     F --> S[Streamlit dashboard]
     R --> S
+    R --> H[HTML quality report]
 ```
+
+Model-level lineage of one fact, generated from the dbt manifest: [docs/lineage.md](docs/lineage.md).
 
 ## Run in 3 commands
 
@@ -35,6 +63,8 @@ make run
 ```
 
 By default this runs on generated synthetic data, so no download or account is needed.
+`make setup` also writes a random `PII_SALT` to `.env`. Then `make dashboard` opens the
+dashboard at http://localhost:8501, and `data/reports/dq_report.html` has the quality report.
 To run on the real Olist dataset: `make data-olist`, then set `DATA_SOURCE=olist` in `.env`.
 
 Or with Docker (runs the same pipeline steps as `make run`):
@@ -56,6 +86,11 @@ docker build -t ecommerce-elt . && docker run --rm ecommerce-elt
 | `make profile` | raw data profile of Olist → [docs/profiling/olist_raw_profile.md](docs/profiling/olist_raw_profile.md) |
 | `make dbt-debug` | checks dbt can reach DuckDB |
 | `make dbt-build` | runs dbt models and tests |
+| `make dq-report` | HTML quality report from the last dbt run |
+| `make dashboard` | Streamlit dashboard (read-only) on the warehouse |
+
+CI runs lint, five groups of tests and the end-to-end pipeline as parallel jobs; a check
+fails CI if a test file is missing from the groups.
 
 ## How loading works
 
@@ -68,8 +103,8 @@ docker build -t ecommerce-elt . && docker run --rm ecommerce-elt
   each load checks `rows read = rows loaded + rows rejected` before committing.
 * **Audit**: every load attempt (loaded, unchanged or failed) is in `audit.load_log`.
 
-On the real Olist data: 1,550,922 rows in 635 batches, loaded in about 50 s on a 4-core VM,
-0 rows rejected, and the raw tables match the source files value for value.
+On the real Olist data: 1,550,922 rows in 635 batches, 0 rows rejected, and the raw tables
+match the source files value for value (timings in Results).
 
 ## Staging (dbt)
 
@@ -83,9 +118,8 @@ On the real Olist data: 1,550,922 rows in 635 batches, loaded in about 50 s on a
 * a test checks that every staging view has exactly as many rows as its raw table.
 
 Tests: null keys stop the build; duplicates, unknown codes, orphans and parse errors are
-warnings, handled by quarantine rules in the next step. On real Olist all 47 staging tests
-run in about 7 s: every value parses, and the only warning is the 13 products whose category
-has no English translation.
+warnings, handled by quarantine rules in the next step. On real Olist every value parses,
+and the only warning is the 13 products whose category has no English translation.
 
 ## Quality rules and quarantine
 
@@ -104,8 +138,7 @@ All rules live in one place, [`dbt/macros/quality_rules.sql`](dbt/macros/quality
   key and relationship tests.
 
 On synthetic data, every injected defect is caught by its rule, with exact counts (including
-the cascade). On real Olist (1.55M rows, about 11 s for the whole dbt build), nothing needs
-to be blocked; the warnings are:
+the cascade). On real Olist nothing needs to be blocked; the warnings are:
 
 | Rule | Rows |
 |---|---:|
@@ -231,24 +264,41 @@ to `dbt/target` and `dbt/logs`, which are git-ignored: never publish them.
 
 ## Results
 
-Measured on the real Olist dataset (4-core VM; more in step E8):
+Measured on the real Olist dataset, on a 4-core VM:
 
 | | |
 |---|---:|
-| Rows in / batches | 1,550,922 rows in 635 daily batches |
-| Load (split + raw load) | ~50 s, 0 rows rejected |
-| dbt build (157 models and tests) | ~20 s full, 0 errors |
-| Reconciliation | 9 tables × 635 batches: 1,550,922 rows read = 0 rejected + 0 quarantined + 1,550,922 published |
-| Data quality score | 99.6 / 100 (113 tests; the only non-pass is a warning) |
-| Rows quarantined | 0 (7 warning rules, largest: 1,603 shared review ids) |
+| From scratch: split + load + dbt build | 142 s (load 79 s, dbt build 29 s) |
+| Run again with no new data | 85 s (3,155 files checked and skipped, dbt 27 s) |
+| Rows read / rejected / quarantined / published | 1,550,922 / 0 / 0 / 1,550,922 (9 tables × 635 batches) |
+| dbt | 44 models, 113 tests: 112 pass, 1 warning → quality score 99.6 / 100 |
+| Warnings kept in the data | 7 rules, 3,313 rows (largest: 1,603 reviews sharing an id) |
 | Valid sales / customers | 98,207 orders from 96,096 customers |
 | Revenue (items + freight) | R$ 15,735,527 · average ticket R$ 160.23 |
 | Delivery | 93.2% on time · 12.5 days on average |
 | Average review score | 4.12 |
 
+Rows per layer (Olist):
+
+| Layer | Rows |
+|---|---:|
+| raw (9 tables) | 1,550,922 |
+| staging | 1,550,922 |
+| clean intermediate (7 tables) | 550,688 |
+| quarantine | 0 |
+| marts: `fct_orders` / `fct_order_items` / `fct_payments` | 99,441 / 112,650 / 103,886 |
+| marts: `dim_customer` / `dim_product` / `dim_seller` | 96,096 / 32,951 / 3,095 |
+
+On the default synthetic data (500 orders, 39 injected defects) the quarantine holds 12
+orders, 27 items, 13 payments and 18 reviews, each with its reasons, and the reconciliation
+still closes for every batch.
+
 ## Design decisions
 
-See [docs/decisions/](docs/decisions/).
+18 decision records in [docs/decisions/](docs/decisions/) (in Portuguese): context, decision,
+alternatives and consequences, including the ones replaced along the way. Examples: why
+DuckDB and dbt-core instead of a server database, why raw is text only, why reconciliation
+fails the build, why no Data Vault in this project.
 
 ## Data
 
