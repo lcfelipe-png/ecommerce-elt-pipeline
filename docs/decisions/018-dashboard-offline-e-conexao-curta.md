@@ -1,5 +1,5 @@
 ## Decisão 018: Dashboard offline, conexão curta e nota guardada com o warehouse
-**Status:** proposta (2026-12-23, E7)
+**Status:** aprovada (Felipe, 2026-12-23)
 
 **Contexto:** a decisão 007 escolheu Streamlit + Plotly. Na implementação, três pontos pediram escolha: (1) mapa por UF precisa de contorno dos estados ou de tiles de mapa, ambos baixados da internet; (2) o DuckDB deixa um único processo escrever, e uma conexão de leitura aberta em outro processo já bloqueia a carga; (3) a nota de qualidade vinha de `dbt/target`, que guarda a última execução do dbt, inclusive a de outro warehouse (o sintético dos testes): o painel do Olist mostrou a nota do sintético.
 

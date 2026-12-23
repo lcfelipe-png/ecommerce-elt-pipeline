@@ -1,0 +1,6 @@
+# Used by `make dashboard` (Streamlit reads .streamlit/ from the folder it starts in).
+[client]
+toolbarMode = "viewer"   # no "Deploy" button: this is a local, read-only dashboard
+
+[browser]
+gatherUsageStats = false

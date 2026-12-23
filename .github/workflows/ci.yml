@@ -4,14 +4,61 @@ on:
   push:
   pull_request:
 
+# Lint, the test groups and the end-to-end run go in parallel: the dbt tests each build the
+# whole project on synthetic data, so one job would take ~13 minutes.
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
       - run: make lint
-      - run: make test
       - run: make dbt-debug
-      - run: make run  # synthetic data end to end: split, load, dbt build
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - name: python
+            files: >-
+              tests/test_smoke.py tests/test_sources.py tests/test_synthetic.py
+              tests/test_profiling.py tests/test_batching.py tests/test_loader.py
+              tests/test_pipeline.py
+          - name: staging-quality
+            files: tests/test_dbt_staging.py tests/test_dbt_quality.py
+          - name: marts
+            files: tests/test_dbt_marts.py
+          - name: pii
+            files: tests/test_pii.py
+          - name: reconciliation-report-dashboard
+            files: >-
+              tests/test_dbt_reconciliation.py tests/test_dq_report.py
+              tests/test_dashboard.py
+    name: test (${{ matrix.group.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run pytest --durations=5 ${{ matrix.group.files }}
+
+  check-groups:
+    # every test file must be in exactly one group above, or it would silently not run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          listed=$(grep -o 'tests/test_[a-z_]*\.py' .github/workflows/ci.yml | sort)
+          actual=$(ls tests/test_*.py | sort)
+          diff <(echo "$listed") <(echo "$actual")
+          test -z "$(echo "$listed" | uniq -d)"
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: make run  # synthetic data end to end: split, load, dbt build, quality report
