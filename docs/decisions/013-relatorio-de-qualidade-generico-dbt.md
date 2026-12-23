@@ -1,5 +1,5 @@
 ## Decisão 013: Relatório de qualidade genérico a partir dos artefatos do dbt
-**Status:** aprovada (2026-12-21, adendo 1 do plano; implementação prevista na E6b)
+**Status:** aprovada (2026-12-21, adendo 1 do plano; implementada na E6b)
 
 **Contexto:** o projeto antigo previa um `dq_report` "vendável", reutilizável em outros clientes.
 

@@ -18,7 +18,7 @@ from collections import Counter
 
 import duckdb
 
-from ecommerce_elt import batching, loader
+from ecommerce_elt import batching, dq_report, loader
 from ecommerce_elt.settings import Settings, load_settings
 from ecommerce_elt.sources.olist import FILENAMES
 from ecommerce_elt.synthetic import generate
@@ -77,7 +77,13 @@ def cmd_dbt_build(s: Settings, full_refresh: bool = False) -> None:
     if full_refresh:
         args.append("--full-refresh")
         print("reference data changed: dbt build --full-refresh")
-    if not dbtRunner().invoke(args).success:
+    ok = dbtRunner().invoke(args).success
+    # the report is written even when the build fails: that is when it is most useful
+    out = s.data_dir / "reports" / "dq_report.html"
+    report = dq_report.write_report(s.dbt_project_dir / "target", out, s.duckdb_path)
+    total = "n/a" if report.score is None else f"{report.score:.1f}"
+    print(f"data quality score {total}/100 ({len(report.tests)} tests): {out}")
+    if not ok:
         raise SystemExit("dbt build failed")
 
 

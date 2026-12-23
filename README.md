@@ -154,6 +154,26 @@ unless all three accounts close:
 (`published_in` says which). Tests delete one row from a fact, one row from the quarantine
 and one row from raw, and take one cent off a price: each one fails the build.
 
+## Data quality report
+
+Every `make run` ends with `data/reports/dq_report.html`, a single static page (no internet,
+no JavaScript) built by `src/ecommerce_elt/dq_report.py` from dbt's own artifacts
+(`manifest.json`, `run_results.json`), so **it works on any dbt project, on any database**:
+
+```bash
+python -m ecommerce_elt.dq_report --target path/to/dbt/target --out report.html
+```
+
+- Score per table, 0 to 100: passed tests weighted by severity (error = 3, warn = 1).
+  `fail`, `warn`, `error` and `skipped` get no credit; tests over several tables go to
+  "cross-table checks"; tables without tests are listed, not scored.
+- Tests not passing, with their row counts, and nodes that did not build.
+- With `--warehouse`, extra sections when the tables exist: here, reconciliation and
+  quarantine by rule.
+- The report never copies compiled SQL, and hides the value of any environment variable
+  whose name contains SALT, SECRET, TOKEN, PASSWORD or KEY.
+- It is written even when the build fails, which is when it is most needed.
+
 ## Personal data (PII)
 
 Olist already anonymized its data (ids are hashes, zip codes keep 5 of 8 digits, no names or
@@ -192,6 +212,7 @@ Measured on the real Olist dataset (4-core VM; more in step E8):
 | Load (split + raw load) | ~50 s, 0 rows rejected |
 | dbt build (157 models and tests) | ~20 s full, 0 errors |
 | Reconciliation | 9 tables × 635 batches: 1,550,922 rows read = 0 rejected + 0 quarantined + 1,550,922 published |
+| Data quality score | 99.6 / 100 (113 tests; the only non-pass is a warning) |
 | Rows quarantined | 0 (7 warning rules, largest: 1,603 shared review ids) |
 | Valid sales / customers | 98,207 orders from 96,096 customers |
 | Revenue (items + freight) | R$ 15,735,527 · average ticket R$ 160.23 |

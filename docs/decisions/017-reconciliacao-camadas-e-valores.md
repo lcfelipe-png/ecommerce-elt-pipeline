@@ -1,5 +1,5 @@
 ## Decisão 017: Reconciliação por lote com três contas e definição de "publicado"
-**Status:** proposta (2026-12-22, E6) · substitui a 006
+**Status:** aprovada (Felipe, 2026-12-23) · substitui a 006
 
 **Contexto:** a 006 fixou "lidas = marts + quarentena + rejeitadas, diferença ≠ 0 falha o build". Na implementação apareceram dois pontos que ela não resolvia: (1) produtos, vendedores, clientes, CEPs e traduções não têm fato com o mesmo grão (`dim_customer` é uma pessoa com vários `customer_id`; a geolocalização vira um ponto por CEP), então "marts" não serve como destino para eles; (2) contar linhas não pega um centavo perdido.
 
