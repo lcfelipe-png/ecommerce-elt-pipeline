@@ -176,7 +176,7 @@ def test_report_is_written_even_when_the_build_fails(tmp_path, monkeypatch):
             return type("Result", (), {"success": False})()
 
     monkeypatch.setattr("dbt.cli.main.dbtRunner", FailingRunner)
-    monkeypatch.setattr(dq_report, "write_report", lambda *a: calls.append(a) or
+    monkeypatch.setattr(dq_report, "write_report", lambda *a, **kw: calls.append(a) or
                         dq_report.Report("p", "", "", "", [], [], []))  # fmt: skip
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     with pytest.raises(SystemExit, match="dbt build failed"):

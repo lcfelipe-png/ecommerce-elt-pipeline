@@ -80,7 +80,9 @@ def cmd_dbt_build(s: Settings, full_refresh: bool = False) -> None:
     ok = dbtRunner().invoke(args).success
     # the report is written even when the build fails: that is when it is most useful
     out = s.data_dir / "reports" / "dq_report.html"
-    report = dq_report.write_report(s.dbt_project_dir / "target", out, s.duckdb_path)
+    report = dq_report.write_report(
+        s.dbt_project_dir / "target", out, s.duckdb_path, save_results=True
+    )
     total = "n/a" if report.score is None else f"{report.score:.1f}"
     print(f"data quality score {total}/100 ({len(report.tests)} tests): {out}")
     if not ok:

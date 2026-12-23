@@ -154,6 +154,33 @@ unless all three accounts close:
 (`published_in` says which). Tests delete one row from a fact, one row from the quarantine
 and one row from raw, and take one cent off a price: each one fails the build.
 
+## Dashboard
+
+```bash
+make dashboard        # http://localhost:8501, after make run
+```
+
+Two pages, read-only on the warehouse:
+
+- **Sales:** valid sales, revenue, average ticket, on-time delivery, delivery days and
+  review score, with month and state filters; revenue and sales per month; customers by
+  3-digit zip region; revenue by state; top categories.
+- **Data health:** quality score of the dbt tests of the run that built this warehouse,
+  reconciliation by table and by daily batch, rows hit by each quality rule, tests not
+  passing.
+
+![Sales page](docs/img/dashboard-sales.png)
+
+![Data health page](docs/img/dashboard-health.png)
+
+Every number comes from `src/ecommerce_elt/dashboard/queries.py`, and tests check each one
+against the dbt metrics or a direct query on the marts. It works offline: the "map" is
+the customers' own (rounded) coordinates, with no map tiles. The app opens the DuckDB file
+only while a page renders, so `make run` can reload data while the dashboard is open.
+With Docker: `docker run --rm -p 8501:8501 ecommerce-elt sh -c "uv run --no-sync python -m
+ecommerce_elt.pipeline run && uv run --no-sync streamlit run
+src/ecommerce_elt/dashboard/app.py --server.address 0.0.0.0"`.
+
 ## Data quality report
 
 Every `make run` ends with `data/reports/dq_report.html`, a single static page (no internet,

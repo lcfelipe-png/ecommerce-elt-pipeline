@@ -294,12 +294,35 @@ def render_html(report: Report) -> str:
     return "\n".join(parts)
 
 
-def write_report(target: Path, out: Path, warehouse: Path | None = None) -> Report:
+def save_to_duckdb(report: Report, warehouse: Path) -> None:
+    """Keep the test results with the data they were run on (audit.dq_test_results), so a
+    dashboard reading this warehouse never shows the score of another run."""
+    import duckdb
+
+    with duckdb.connect(str(warehouse)) as con:
+        con.execute("create schema if not exists audit")
+        con.execute(
+            "create or replace table audit.dq_test_results (run_at varchar, table_name varchar, "
+            "test_name varchar, severity varchar, status varchar, failures bigint, "
+            "message varchar)"
+        )
+        con.executemany(
+            "insert into audit.dq_test_results values (?, ?, ?, ?, ?, ?, ?)",
+            [(report.generated_at, t.table, t.name, t.severity, t.status, t.failures, t.message)
+             for t in report.tests],
+        )  # fmt: skip
+
+
+def write_report(
+    target: Path, out: Path, warehouse: Path | None = None, save_results: bool = False
+) -> Report:
     manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
     run_results = json.loads((target / "run_results.json").read_text(encoding="utf-8"))
     report = build_report(manifest, run_results)
     if warehouse is not None and warehouse.exists():
         add_warehouse_sections(report, warehouse)
+        if save_results:
+            save_to_duckdb(report, warehouse)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_html(report), encoding="utf-8")
     return report

@@ -11,7 +11,7 @@ export DBT_DUCKDB_PATH := $(abspath $(DUCKDB_PATH))
 DBT = uv run dbt --no-use-colors
 DBT_DIRS = --project-dir dbt --profiles-dir dbt
 
-.PHONY: setup test lint fmt split load ingest data-olist data-synthetic profile dbt-debug dbt-parse dbt-build dq-report run clean
+.PHONY: setup test lint fmt split load ingest data-olist data-synthetic profile dbt-debug dbt-parse dbt-build dq-report dashboard run clean
 
 setup:            ## Install locked dependencies into .venv; create .env with a random PII_SALT
 	uv sync --frozen
@@ -52,6 +52,9 @@ dbt-parse:
 
 dbt-build:
 	$(DBT) build $(DBT_DIRS)
+
+dashboard:        ## Streamlit dashboard on the warehouse (read-only) at http://localhost:8501
+	uv run streamlit run src/ecommerce_elt/dashboard/app.py --browser.gatherUsageStats false
 
 dq-report:        ## HTML data quality report from the last dbt run -> data/reports/dq_report.html
 	uv run python -m ecommerce_elt.dq_report --target dbt/target --warehouse $(DUCKDB_PATH)

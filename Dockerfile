@@ -15,4 +15,6 @@ COPY . .
 RUN uv sync --frozen --no-dev
 
 # Same entry point as `make run`.
+# Dashboard: docker run -p 8501:8501 <image> sh -c "uv run --no-sync python -m ecommerce_elt.pipeline run && uv run --no-sync streamlit run src/ecommerce_elt/dashboard/app.py --server.address 0.0.0.0"
+EXPOSE 8501
 CMD ["uv", "run", "--no-sync", "python", "-m", "ecommerce_elt.pipeline", "run"]
