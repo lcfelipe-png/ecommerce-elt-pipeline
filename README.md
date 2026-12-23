@@ -233,6 +233,9 @@ python -m ecommerce_elt.dq_report --target path/to/dbt/target --out report.html
 - The report never copies compiled SQL, and hides the value of any environment variable
   whose name contains SALT, SECRET, TOKEN, PASSWORD or KEY.
 - It is written even when the build fails, which is when it is most needed.
+- `make run` always writes a report that matches its warehouse. `make dq-report` alone reads
+  whatever dbt ran last, which may have been on another warehouse: check the run time in
+  the report header.
 
 ## Personal data (PII)
 
